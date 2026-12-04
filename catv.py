@@ -184,13 +184,15 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
 
     st.markdown("---")
     st.subheader("4. TAP 串接級數選擇")
-    num_taps = st.number_input("這條路徑總共經過幾顆 TAP？ (設為 0 則不經過 TAP)", min_value=0, max_value=10, value=0, step=1)
+    num_taps = st.number_input("要計算第幾顆 TAP 訊號？ (設為 0 則不經過 TAP，選 N 則自動計算前 N-1 顆過路 + 第 N 顆終端分歧)", min_value=0, max_value=10, value=0, step=1)
     total_tap_loss_low, total_tap_loss_high = 0.0, 0.0
     final_tap_up_val = orig_up
 
     for i in range(int(num_taps)):
-        st.write(f"**第 {i+1} 顆 TAP**")
-        col_t1, col_t2, col_t3 = st.columns([1, 1, 1])
+        is_target = (i == int(num_taps) - 1)
+        role_label = " 🎯【目標測量點：算分歧損耗】" if is_target else " ⏭️【前級過路：自動帶入插入損失】"
+        st.write(f"**第 {i+1} 顆 TAP**{role_label}")
+        col_t1, col_t2 = st.columns(2)
         with col_t1:
             t_category = st.selectbox("規格", ["8路 TAP", "4路 TAP"], key=f"t_cat_{i}", index=0)
         with col_t2:
@@ -198,8 +200,6 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
                 t_db_val = st.selectbox("分歧值 (dB)", [23, 20, 17, 14, 11, 8], key=f"t_db_{i}", index=0)
             else:
                 t_db_val = st.selectbox("分歧值 (dB)", [23, 20, 17, 14, 11], key=f"t_db_{i}", index=0)
-        with col_t3:
-            is_target = st.checkbox(f"這是目標測量點？", value=(i == num_taps - 1), key=f"is_target_{i}")
         
         branch_l, branch_h, branch_up = tap_branch_table[str(t_db_val)]
         
@@ -241,13 +241,16 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
         final_up = final_tap_up_val + splitter_up + indoor_loss_up + total_passive_up_effect + total_main_loss_up
 
     st.markdown("---")
-    st.subheader("🎯 預期量測結果 (dBμV)")
+    if num_taps > 0:
+        st.subheader(f"🎯 第 {int(num_taps)} 顆 TAP 預期量測結果 (dBμV)")
+    else:
+        st.subheader("🎯 預期量測結果 (dBμV)")
     col_r1, col_r2, col_r3 = st.columns(3)
     col_r1.metric(label=f"📺 下行低頻 (261MHz)", value=f"{final_low:.1f} dBμV")
     col_r2.metric(label=f"📺 下行高頻 (975MHz)", value=f"{final_high:.1f} dBμV")
     col_r3.metric(label=f"🔄 上行回傳預估", value=f"{final_up:.1f} dBμV")
 
-    st.caption("📝 **永佳樂工程技術手冊備註**：衰減值會隨溫度增減，當溫度上升，衰減值也隨上升，反之亦然 (@68°F / 20°C)")
+    st.caption("📝 ：衰減值會隨溫度增減，當溫度上升，衰減值也隨上升，反之亦然 (@68°F / 20°C)")
 
     with st.expander("🔍 檢視詳細損耗與各段明細"):
         st.write(f"**【下行傳輸明細】**")
@@ -259,7 +262,7 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
         if has_passive and dc_summary_list:
             st.write(f"- 外部 DC 被動元件混搭總計 ({', '.join(dc_summary_list)}): 下行扣除低 {total_passive_loss_low:.2f} dB / 高 {total_passive_loss_high:.2f} dB")
         if num_taps > 0:
-            st.write(f"- TAP 串接計算扣除總量: 低頻 {total_tap_loss_low:.2f} dB / 高頻 {total_tap_loss_high:.2f} dB")
+            st.write(f"- TAP 串接計算扣除總量 (第 1~{int(num_taps)-1} 顆過路 + 第 {int(num_taps)} 顆分歧): 低頻 {total_tap_loss_low:.2f} dB / 高頻 {total_tap_loss_high:.2f} dB")
         if indoor_splitter != "無":
             st.write(f"- 室內分配器 ({indoor_splitter}): 扣除 {splitter_low} dB")
         if indoor_length > 0:
@@ -285,7 +288,7 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
             for idx in range(int(num_taps)):
                 t_cat_val = st.session_state.get(f"t_cat_{idx}", "8路 TAP")
                 t_db_val = st.session_state.get(f"t_db_{idx}", 23)
-                if idx == num_taps - 1:
+                if idx == int(num_taps) - 1:
                     t_loss_f += tap_branch_table[str(t_db_val)][0]
                 else:
                     t_loss_f += get_tap_insertion_loss(t_cat_val, t_db_val, f)
@@ -297,7 +300,7 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
 else:
     # 現場逆向回推模式
     st.subheader("🔍 現場儀表量測值 往回推算起點訊號與狀態診斷")
-    st.write("請輸入現場儀表量測到的訊號、設定經過的路徑元件與距離，系統將自動精準回推起點訊號：")
+    st.write("先設定來源設備標準、TAP 串接與主線／DC 元件，再於下方輸入儀表實測值：")
 
     ref_device = st.selectbox(
         "選擇來源設備標準輸出基準",
@@ -320,23 +323,19 @@ else:
         with col_std2:
             std_high = st.number_input("標準起點高頻 (dBμV)", value=104.0, step=0.5)
 
-    col_m1, col_m2 = st.columns(2)
-    with col_m1:
-        measured_low = st.number_input("儀表量測下行低頻 (261MHz) (dBμV)", value=0.0, step=0.5)
-    with col_m2:
-        measured_high = st.number_input("儀表量測下行高頻 (975MHz) (dBμV)", value=0.0, step=0.5)
-
     st.markdown("---")
-    st.write("**【設定測量點的 TAP 串接結構】**")
-    back_num_taps = st.number_input("這條路徑總共經過幾顆 TAP？", min_value=1, max_value=10, value=1, step=1, key="back_num_taps")
+    st.write("**【1. 設定測量點的 TAP 串接結構】**")
+    back_num_taps = st.number_input("儀表量測點在第幾顆 TAP？ (選 N 則自動計算前 N-1 顆過路 + 第 N 顆分歧)", min_value=1, max_value=10, value=1, step=1, key="back_num_taps")
     
     total_back_tap_loss_l = 0.0
     total_back_tap_loss_h = 0.0
     back_target_tap_name = ""
 
     for i in range(int(back_num_taps)):
-        st.write(f"**第 {i+1} 顆 TAP**")
-        col_bt1, col_bt2, col_bt3 = st.columns([1, 1, 1])
+        bt_is_target = (i == int(back_num_taps) - 1)
+        role_label = " 🎯【量測點：補回分歧損耗】" if bt_is_target else " ⏭️【前級過路：自動補回插入損失】"
+        st.write(f"**第 {i+1} 顆 TAP**{role_label}")
+        col_bt1, col_bt2 = st.columns(2)
         with col_bt1:
             bt_cat = st.selectbox("規格", ["8路 TAP", "4路 TAP"], key=f"back_t_cat_{i}", index=0)
         with col_bt2:
@@ -344,20 +343,18 @@ else:
                 bt_db = st.selectbox("分歧值 (dB)", [23, 20, 17, 14, 11, 8], key=f"back_t_db_{i}", index=0)
             else:
                 bt_db = st.selectbox("分歧值 (dB)", [23, 20, 17, 14, 11], key=f"back_t_db_{i}", index=0)
-        with col_bt3:
-            bt_is_target = st.checkbox(f"這是量測點？", value=(i == back_num_taps - 1), key=f"back_is_target_{i}")
         
         branch_l, branch_h, _ = tap_branch_table[str(bt_db)]
         if bt_is_target:
             total_back_tap_loss_l += branch_l
             total_back_tap_loss_h += branch_h
-            back_target_tap_name = f"{bt_cat} {bt_db}dB"
+            back_target_tap_name = f"第{i+1}顆 {bt_cat} {bt_db}dB"
         else:
             total_back_tap_loss_l += get_tap_insertion_loss(bt_cat, bt_db, 261.0)
             total_back_tap_loss_h += get_tap_insertion_loss(bt_cat, bt_db, 975.0)
 
     st.markdown("---")
-    st.write("反推主線混用距離：")
+    st.write("**【2. 反推主線混用距離與 DC 元件】**")
     col_bc1, col_bc2 = st.columns(2)
     with col_bc1:
         back_dist_500 = st.number_input("500P3 距離 (公尺)", value=0.0, step=10.0, key="back_500")
@@ -390,6 +387,22 @@ else:
             total_back_pass_h += ph_s
             back_dc_summary.append(f"第{k+1}顆 {b_p_type} ({b_p_port})")
 
+    st.markdown("---")
+    st.write(f"**【3. 輸入第 {int(back_num_taps)} 顆 TAP 儀表量測值】**")
+    show_meter_input = st.checkbox(
+        f"已確認第 {int(back_num_taps)} 顆 TAP 路徑設定，展開儀表量測輸入",
+        value=True,
+        key="show_meter_input"
+    )
+
+    measured_low, measured_high = 0.0, 0.0
+    if show_meter_input:
+        col_m1, col_m2 = st.columns(2)
+        with col_m1:
+            measured_low = st.number_input("儀表量測下行低頻 (261MHz) (dBμV)", value=0.0, step=0.5)
+        with col_m2:
+            measured_high = st.number_input("儀表量測下行高頻 (975MHz) (dBμV)", value=0.0, step=0.5)
+
     b_loss_500_l = (get_cable_loss_per_100m("500P3", 261.0) / 100.0) * back_dist_500
     b_loss_500_h = (get_cable_loss_per_100m("500P3", 975.0) / 100.0) * back_dist_500
     b_loss_7c_l = (get_cable_loss_per_100m("7C", 261.0) / 100.0) * back_dist_7c
@@ -398,7 +411,7 @@ else:
     total_back_main_loss_l = b_loss_500_l + b_loss_7c_l
     total_back_main_loss_h = b_loss_500_h + b_loss_7c_h
 
-    if measured_low == 0.0 and measured_high == 0.0:
+    if (not show_meter_input) or (measured_low == 0.0 and measured_high == 0.0):
         implied_orig_low, implied_orig_high = 0.0, 0.0
         diff_low, diff_high = 0.0, 0.0
     else:
@@ -410,12 +423,12 @@ else:
     st.markdown("---")
     st.subheader("🎯 往回推算與設備標準比對結果")
     col_br1, col_br2 = st.columns(2)
-    col_br1.metric(label="🚀 推算起點低頻 (261MHz)", value=f"{implied_orig_low:.1f} dBμV", delta=f"標準差: {-diff_low:+.1f} dB" if measured_low > 0 else None, delta_color="inverse")
-    col_br2.metric(label="🚀 推算起點高頻 (975MHz)", value=f"{implied_orig_high:.1f} dBμV", delta=f"標準差: {-diff_high:+.1f} dB" if measured_high > 0 else None, delta_color="inverse")
+    col_br1.metric(label="🚀 推算起點低頻 (261MHz)", value=f"{implied_orig_low:.1f} dBμV", delta=f"標準差: {-diff_low:+.1f} dB" if show_meter_input and measured_low > 0 else None, delta_color="inverse")
+    col_br2.metric(label="🚀 推算起點高頻 (975MHz)", value=f"{implied_orig_high:.1f} dBμV", delta=f"標準差: {-diff_high:+.1f} dB" if show_meter_input and measured_high > 0 else None, delta_color="inverse")
 
     st.caption("📝 ：衰減值會隨溫度增減，當溫度上升，衰減值也隨上升，反之亦然 (@68°F / 20°C)")
 
-    if measured_low > 0 or measured_high > 0:
+    if show_meter_input and (measured_low > 0 or measured_high > 0):
         st.markdown("### 📋 現場診斷與巡查建議")
         if abs(diff_low) > 3.0 or abs(diff_high) > 3.0:
             st.error(f"⚠️ **【顯著衰減警告】** 推算起點訊號與設備標準輸出落差超過 3 dB（低頻落差 {abs(diff_low):.1f} dB / 高頻落差 {abs(diff_high):.1f} dB）。超出 NCC 規範，中間段落可能有異常損耗或增益偏離！")
