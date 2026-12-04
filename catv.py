@@ -486,7 +486,7 @@ else:
 st.markdown("---")
 st.markdown(
     "<div style='text-align: center; color: gray; font-size: 0.85em;'>"
-    "© 2026 永佳樂 CATV Engineering Tool | Architecture & Concept by Guan-Chen"
+    "© 2026 永佳樂 CATV Engineering Tool | Architecture & Concept by Guan-Chen Lee 李冠辰"
     "</div>", 
     unsafe_allow_html=True
 )
