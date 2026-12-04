@@ -98,6 +98,16 @@ def get_single_dc_loss(passive_type, selected_port, freq):
             return 1.0, 1.5, 1.0
     return 0.0, 0.0, 0.0
 
+def get_tilt_hint(low_delta, high_delta):
+    # low_delta / high_delta 為「實測/推算 - 基準/預期」（負值代表偏低）
+    tilt_diff = high_delta - low_delta
+    if tilt_diff < -1.5:
+        return "斜率提示：高頻偏低較多，優先看放大器高頻斜率／均衡與高頻線損、接頭。"
+    elif tilt_diff > 1.5:
+        return "斜率提示：低頻偏低較多，優先看放大器整體輸出電平與上游串接 TAP／DC。"
+    else:
+        return "斜率提示：高低頻落差較一致，優先看主線／放大器輸出電平、串接元件與接頭／溫度。"
+
 if calc_mode == "⚙️ 線上預估 (起點 終端)":
     st.subheader("1. 選擇主動元件")
     device_type = st.selectbox(
@@ -251,6 +261,28 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
     col_r3.metric(label=f"🔄 上行回傳預估", value=f"{final_up:.1f} dBμV")
 
     st.caption("📝 ：衰減值會隨溫度增減，當溫度上升，衰減值也隨上升，反之亦然 (@68°F / 20°C)")
+
+    # --- 現場實測比對與查修方向建議（門檻 2.5 dB + 簡短斜率提示） ---
+    st.markdown("#### 🛠️ 現場實測比對與查修方向")
+    col_chk1, col_chk2 = st.columns(2)
+    with col_chk1:
+        actual_low = st.number_input("現場實測低頻 (261MHz) (dBμV)", value=0.0, step=0.5, key="est_actual_low")
+    with col_chk2:
+        actual_high = st.number_input("現場實測高頻 (975MHz) (dBμV)", value=0.0, step=0.5, key="est_actual_high")
+
+    if (actual_low > 0 or actual_high > 0) and (final_low > 0 or final_high > 0):
+        diff_l = actual_low - final_low
+        diff_h = actual_high - final_high
+        if abs(diff_l) > 2.5 or abs(diff_h) > 2.5:
+            tilt_tip = get_tilt_hint(diff_l, diff_h)
+            st.warning(
+                f"⚠️ **實測與預期落差超過 2.5 dB（低頻 {diff_l:+.1f} dB / 高頻 {diff_h:+.1f} dB）**，建議查修方向：\n"
+                f"- **{tilt_tip}**\n"
+                "- **二分法或逐一往前量測**：從中段 TAP 或 DC 切開量測，縮小異常區段。\n"
+                "- **查接頭、線損與溫度**：檢查 F 頭／接頭接觸或進水、500P3/7C 折損與溫度影響。"
+            )
+        else:
+            st.success(f"✅ **實測與預期相符（低頻 {diff_l:+.1f} dB / 高頻 {diff_h:+.1f} dB）**，在 ±2.5 dB 容許範圍內。")
 
     with st.expander("🔍 檢視詳細損耗與各段明細"):
         st.write(f"**【下行傳輸明細】**")
@@ -429,11 +461,17 @@ else:
     st.caption("📝 ：衰減值會隨溫度增減，當溫度上升，衰減值也隨上升，反之亦然 (@68°F / 20°C)")
 
     if show_meter_input and (measured_low > 0 or measured_high > 0):
-        st.markdown("### 📋 現場診斷與巡查建議")
-        if abs(diff_low) > 3.0 or abs(diff_high) > 3.0:
-            st.error(f"⚠️ **【顯著衰減警告】** 推算起點訊號與設備標準輸出落差超過 3 dB（低頻落差 {abs(diff_low):.1f} dB / 高頻落差 {abs(diff_high):.1f} dB）。超出 NCC 規範，中間段落可能有異常損耗或增益偏離！")
+        st.markdown("### 📋 現場查修方向建議")
+        if abs(diff_low) > 2.5 or abs(diff_high) > 2.5:
+            tilt_tip = get_tilt_hint(-diff_low, -diff_high)
+            st.warning(
+                f"⚠️ **推算起點與標準落差超過 2.5 dB（低頻 {-diff_low:+.1f} dB / 高頻 {-diff_high:+.1f} dB）**，建議查修方向：\n"
+                f"- **{tilt_tip}**\n"
+                "- **二分法或逐一往前量測**：從中段 TAP 或 DC 切開量測，定位異常區段。\n"
+                "- **查接頭、線損與溫度**：檢查 F 頭／接頭接觸或進水、500P3/7C 折損與溫度影響。"
+            )
         else:
-            st.success("✅ **【訊號正常】** 推算起點訊號與設備標準輸出落差在 3 dB 容許範圍內，符合 NCC 標準與現場實務要求。")
+            st.success("✅ **【訊號正常】** 推算起點訊號與設備標準輸出落差在 ±2.5 dB 容許範圍內，符合現場實務要求。")
 
     with st.expander("🔍 檢視逆向回推明細"):
         st.write(f"- 來源設備標準: 低頻 {std_low} / 高頻 {std_high} dBμV")
