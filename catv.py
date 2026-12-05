@@ -128,7 +128,7 @@ if calc_mode == "⚙️ 線上預估 (起點 終端)":
     if "大通延伸" in device_type:
         base_down_low, base_down_high, base_up = 91.0, 100.0, 35.0
     elif "兆赫延伸" in device_type:
-        base_down_low, base_down_high, base_up = 95.0, 104.0, 35.0
+        base_down_low, base_down_high, base_up = 91.0, 100.0, 35.0
     elif "光機" in device_type or "幹線放大器" in device_type:
         base_down_low, base_down_high, base_up = 95.0, 104.0, 35.0
 
